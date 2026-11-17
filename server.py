@@ -42,6 +42,18 @@ def get_html(message="", key="", msg_status=""):
 
 class DeaddropHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        # Si le téléphone demande directement le fichier audio généré
+        if self.path.startswith(f"/{WAV_FILENAME}"):
+            if os.path.exists(WAV_FILENAME):
+                self.send_response(200)
+                self.send_header("Content-type", "audio/wav")
+                self.send_header("Content-Disposition", f"attachment; filename={WAV_FILENAME}")
+                self.end_headers()
+                with open(WAV_FILENAME, "rb") as f:
+                    self.wfile.write(f.read())
+                return
+        
+        # Sinon, on affiche la page web normale
         self.send_response(200)
         self.send_header("Content-type", "text/html; charset=utf-8")
         self.end_headers()
