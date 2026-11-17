@@ -82,11 +82,12 @@ int decode_audio(const char *input_filename, const char *key) {
     int valid_frames = 0;
 
     while (1) {
-        /* 1. Détection du préambule SYNC-SYNC (2400 Hz) */
+        /* 1. Détection du préambule SYNC-SYNC  */
         double n1 = goertzel_norm(win, SYMBOL_SAMPLES, FREQ_SYNC);
         double n2 = goertzel_norm(win + SYMBOL_SAMPLES, SYMBOL_SAMPLES, FREQ_SYNC);
-
-        if (n1 > 0.30 && n2 > 0.30) {
+        double b1 = goertzel_norm(win, SYMBOL_SAMPLES, FREQ_BIT0) +
+                    goertzel_norm(win, SYMBOL_SAMPLES, FREQ_BIT1);
+        if (n1 > 0.12 && n2 > 0.12 && n1 > 3.0 * b1) {
             /* Recherche du pic exact de synchronisation avant de commencer les bits */
             double best_val = n1 + n2;
             while (1) {
