@@ -136,8 +136,8 @@ int decode_audio(const char *input_filename, const char *key) {
             int16_t sym_buf[SYMBOL_SAMPLES];
             size_t cursor = data_start;
 
-            /* 2. Lecture symbole par symbole (en consommant d'abord scan_buf) */
-            while (!frame_ended) {
+            /* 2. Lecture symbole par symbole avec limite de sécurité anti-blocage */
+            while (!frame_ended && payload_len < 64) {
                 uint8_t byte_val = 0;
                 for (int b = 7; b >= 0; b--) {
                     size_t copied = 0;
@@ -160,7 +160,8 @@ int decode_audio(const char *input_filename, const char *key) {
                     double e1 = goertzel_core(sym_buf, SYMBOL_SAMPLES, FREQ_BIT1);
                     double esync = goertzel_core(sym_buf, SYMBOL_SAMPLES, FREQ_SYNC);
 
-                    if (esync > 0.10 && esync > 2.0 * (e0 + e1)) {
+                    /* Condition de fin assouplie pour les haut-parleurs mobiles */
+                    if (esync > 0.05 && esync > (e0 + e1)) {
                         frame_ended = true;
                         break;
                     }
