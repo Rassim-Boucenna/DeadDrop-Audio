@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 double goertzel_energy(const int16_t *samples, size_t n, double target_freq) {
     int k = (int)(0.5 + ((double)n * target_freq) / (double)SAMPLE_RATE);
@@ -38,6 +39,17 @@ static double goertzel_core(const int16_t *samples, size_t n, double target_freq
         return goertzel_norm(samples, n, target_freq);
     }
     return goertzel_norm(samples + margin, n - (margin * 2), target_freq);
+}
+
+void clean_output_string(char *str) {
+    int j = 0;
+    for (int i = 0; str[i] != '\0'; i++) {
+        // On ne garde que les lettres (a-z, A-Z), les chiffres (0-9) et éventuellement les espaces (' ')
+        if (isalnum((unsigned char)str[i]) || str[i] == ' ') {
+            str[j++] = str[i];
+        }
+    }
+    str[j] = '\0'; // Fin de chaîne propre
 }
 
 int decode_audio(const char *input_filename, const char *key) {
@@ -167,7 +179,7 @@ int decode_audio(const char *input_filename, const char *key) {
                 uint8_t calc_crc = compute_crc8(payload, msg_len);
 
                 payload[msg_len] = '\0';
-
+                clean_output_string((char *)payload);
                 if (rx_crc == calc_crc) {
                     printf("[+] MESSAGE DÉCODÉ (CRC Valide) : %s\n", (char *)payload);
                     valid_frames++;
