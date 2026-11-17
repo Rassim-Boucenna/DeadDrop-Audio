@@ -12,7 +12,7 @@ def get_html(message="", key="", msg_status=""):
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>DeadDrop-Audio Encoder</title>
+    <title>DeadDrop-Audio</title>
     <style>
         body {{ font-family: sans-serif; background: #121212; color: #e0e0e0; padding: 20px; text-align: center; }}
         .card {{ background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }}
@@ -26,13 +26,13 @@ def get_html(message="", key="", msg_status=""):
 <body>
     <div class="card">
         <h2>DeadDrop-Audio</h2>
-        <p>Générateur de message Air-Gap</p>
+        <p>Générateur Air-Gap Mobile</p>
         <form method="POST">
-            <input type="text" name="message" placeholder="Votre message secret..." required value="{message}">
+            <input type="text" name="message" placeholder="Votre message..." required value="{message}">
             <br>
-            <input type="text" name="key" placeholder="Mot de passe optionnel (--key)" value="{key}">
+            <input type="text" name="key" placeholder="Mot de passe optionnel" value="{key}">
             <br>
-            <button type="submit">Générer & Émettre le WAV</button>
+            <button type="submit">Générer & Préparer le WAV</button>
         </form>
         {msg_status}
     </div>
@@ -42,23 +42,20 @@ def get_html(message="", key="", msg_status=""):
 
 class DeaddropHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        # Si le téléphone demande directement le fichier audio généré
+        # Permet au navigateur de télécharger ou lire directement le fichier .wav généré
         if self.path.startswith(f"/{WAV_FILENAME}"):
             if os.path.exists(WAV_FILENAME):
                 self.send_response(200)
                 self.send_header("Content-type", "audio/wav")
-                self.send_header("Content-Disposition", f"attachment; filename={WAV_FILENAME}")
                 self.end_headers()
                 with open(WAV_FILENAME, "rb") as f:
                     self.wfile.write(f.read())
                 return
         
-        # Sinon, on affiche la page web normale
         self.send_response(200)
         self.send_header("Content-type", "text/html; charset=utf-8")
         self.end_headers()
-        content = get_html()
-        self.wfile.write(content.encode("utf-8"))
+        self.wfile.write(get_html().encode("utf-8"))
 
     def do_POST(self):
         content_length = int(self.headers['Content-Length'])
@@ -68,7 +65,6 @@ class DeaddropHandler(http.server.BaseHTTPRequestHandler):
         message = params.get('message', [''])[0]
         key = params.get('key', [''])[0]
 
-        # Commande d'encodage C
         cmd = ["./deaddrop", "encode", message, WAV_FILENAME]
         if key:
             cmd.extend(["--key", key])
@@ -76,24 +72,25 @@ class DeaddropHandler(http.server.BaseHTTPRequestHandler):
         result = subprocess.run(cmd, capture_output=True, text=True)
         
         msg_status = ""
-        if result.returncode == 0:
-            timestamp = os.path.exists(WAV_FILENAME) and os.path.getmtime(WAV_FILENAME) or 0
+        if result.returncode == 0 and os.path.exists(WAV_FILENAME):
+            size = os.path.getsize(WAV_FILENAME)
+            timestamp = os.path.getmtime(WAV_FILENAME)
+            # Ajout d'un lecteur audio natif pointant vers le fichier WAV propre
             msg_status = f"""
-                <div class="success">✓ Fichier généré avec succès !</div>
-                <audio controls autoplay src="/{WAV_FILENAME}?t={timestamp}"></audio>
-                <p><a href="/{WAV_FILENAME}" download style="color: #4CAF50;">Télécharger le fichier .wav</a></p>
+                <div class="success">✓ Fichier généré ({size} octets) !</div>
+                <audio controls src="/{WAV_FILENAME}?t={timestamp}"></audio>
+                <p><a href="/{WAV_FILENAME}" download="{WAV_FILENAME}" style="color: #4CAF50;">Télécharger le fichier .wav</a></p>
             """
         else:
-            msg_status = f"<div style=\"color: #f44336;\">Erreur : {result.stderr}</div>"
+            msg_status = f"<div style=\"color: #f44336;\">Erreur : {result.stderr or 'Inconnue'}</div>"
 
         self.send_response(200)
         self.send_header("Content-type", "text/html; charset=utf-8")
         self.end_headers()
-        content = get_html(message, key, msg_status)
-        self.wfile.write(content.encode("utf-8"))
+        self.wfile.write(get_html(message, key, msg_status).encode("utf-8"))
 
 if __name__ == "__main__":
-    server_address = ('10.174.32.180', PORT)
+    server_address = ('0.0.0.0', PORT)
     httpd = http.server.HTTPServer(server_address, DeaddropHandler)
-    print(f"[*] Serveur Web DeadDrop actif sur http://10.174.32.180:{PORT}")
+    print(f"[*] Serveur web actif sur le port {PORT}")
     httpd.serve_forever()
