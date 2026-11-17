@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define SAMPLE_RATE    44100
-#define SYMBOL_MS      60
+#define SYMBOL_MS      80
 #define SYMBOL_SAMPLES ((SAMPLE_RATE * SYMBOL_MS) / 1000)
 #define FADE_MS        5
 #define FADE_SAMPLES   ((SAMPLE_RATE * FADE_MS) / 1000)
