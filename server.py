@@ -81,7 +81,7 @@ class DeaddropHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(content.encode("utf-8"))
 
 if __name__ == "__main__":
-    server_address = ('0.0.0.0', PORT)
+    server_address = ('10.174.32.180', PORT)
     httpd = http.server.HTTPServer(server_address, DeaddropHandler)
-    print(f"[*] Serveur Web DeadDrop actif sur http://0.0.0.0:{PORT}")
+    print(f"[*] Serveur Web DeadDrop actif sur http://10.174.32.180:{PORT}")
     httpd.serve_forever()
