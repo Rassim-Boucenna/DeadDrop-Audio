@@ -92,8 +92,8 @@ int decode_audio(const char *input_filename, const char *key) {
         double noise_b = goertzel_core(win, SYMBOL_SAMPLES, FREQ_BIT0) +
                          goertzel_core(win, SYMBOL_SAMPLES, FREQ_BIT1);
 
-        /* Détection stricte du préambule de début */
-        if (n1 > 0.22 && n2 > 0.22 && n1 > 3.0 * noise_b) {
+        /* TOLÉRANCE ACCRUE SUR LE SYNC : Seuil abaissé à 0.16 et rapport bruit à 2.0 */
+        if (n1 > 0.16 && n2 > 0.16 && n1 > 2.0 * noise_b) {
             double best_val = n1 + n2;
             size_t best_offset = 0;
             size_t max_scan = SYMBOL_SAMPLES;
@@ -118,9 +118,9 @@ int decode_audio(const char *input_filename, const char *key) {
             size_t data_start = best_offset + win_size;
             fprintf(stderr, "[+] Synchronisation verrouillée (score=%.2f) ! Décodage...\n", best_val);
 
-            /* Pour "ici le tel" (10 caractères + 1 octet de CRC = 11 octets à lire) */
+            /* Longueur fixe de la trame (10 caractères + 1 octet de CRC = 11 octets) */
             const size_t TARGET_PAYLOAD_LEN = 11;
-            uint8_t payload[32]; // Tampon statique sécurisé
+            uint8_t payload[32];
             size_t payload_len = 0;
 
             bool read_success = true;
@@ -178,7 +178,7 @@ int decode_audio(const char *input_filename, const char *key) {
                 }
                 fflush(stdout);
 
-                /* Avance le flux pour sauter la fin de la trame et éviter les doublons */
+                /* Saut de la queue de trame pour éviter les déclenchements en double */
                 size_t skip_tail = SYMBOL_SAMPLES * 5;
                 int16_t dummy;
                 for (size_t s = 0; s < skip_tail; s++) {
