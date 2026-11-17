@@ -10,9 +10,9 @@
 #define FADE_MS        5
 #define FADE_SAMPLES   ((SAMPLE_RATE * FADE_MS) / 1000)
 
-#define FREQ_BIT0      18500.0
-#define FREQ_BIT1      19200.0
-#define FREQ_SYNC      19800.0
+#define FREQ_BIT0      16000.0
+#define FREQ_BIT1      17000.0
+#define FREQ_SYNC      18000.0
 #define AMPLITUDE      28000.0
 #define PI     3.14159265358979323846
 
