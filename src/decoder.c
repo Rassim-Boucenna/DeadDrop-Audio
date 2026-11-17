@@ -91,13 +91,14 @@ int decode_audio(const char *input_filename, const char *key) {
     int valid_frames = 0;
 
     while (1) {
-        /* 1. Détection du préambule SYNC-SYNC */
+        /* 1. Détection stricte du préambule SYNC-SYNC */
         double n1 = goertzel_core(win, SYMBOL_SAMPLES, FREQ_SYNC);
         double n2 = goertzel_core(win + SYMBOL_SAMPLES, SYMBOL_SAMPLES, FREQ_SYNC);
         double noise_b = goertzel_core(win, SYMBOL_SAMPLES, FREQ_BIT0) +
                          goertzel_core(win, SYMBOL_SAMPLES, FREQ_BIT1);
 
-        if (n1 > 0.10 && n2 > 0.10 && n1 > 2.5 * noise_b) {
+        /* Seuil strict pour ignorer le bruit de fond et les clics de démarrage */
+        if (n1 > 0.22 && n2 > 0.22 && n1 > 3.0 * noise_b) {
             /* Recherche du maximum absolu sur une plage fixe d'un symbole */
             double best_val = n1 + n2;
             size_t best_offset = 0;
@@ -136,8 +137,8 @@ int decode_audio(const char *input_filename, const char *key) {
             int16_t sym_buf[SYMBOL_SAMPLES];
             size_t cursor = data_start;
 
-            /* 2. Lecture symbole par symbole avec limite de sécurité anti-blocage */
-            while (!frame_ended && payload_len < 64) {
+            /* 2. Lecture symbole par symbole avec limite de sécurité (max 30 octets) */
+            while (!frame_ended && payload_len < 30) {
                 uint8_t byte_val = 0;
                 for (int b = 7; b >= 0; b--) {
                     size_t copied = 0;
@@ -160,8 +161,8 @@ int decode_audio(const char *input_filename, const char *key) {
                     double e1 = goertzel_core(sym_buf, SYMBOL_SAMPLES, FREQ_BIT1);
                     double esync = goertzel_core(sym_buf, SYMBOL_SAMPLES, FREQ_SYNC);
 
-                    /* Condition de fin assouplie pour les haut-parleurs mobiles */
-                    if (esync > 0.05 && esync > (e0 + e1)) {
+                    /* Fin de trame nette */
+                    if (esync > 0.15 && esync > (e0 + e1)) {
                         frame_ended = true;
                         break;
                     }
@@ -187,7 +188,7 @@ int decode_audio(const char *input_filename, const char *key) {
 
             free(scan_buf);
 
-            /* 3. Déchiffrement & vérification CRC-8 */
+            /* 3. Déchiffrement & affichage (Mode Troubleshooting : affiché même si CRC faux) */
             if (payload && payload_len >= 2) {
                 if (key && key[0] != '\0') {
                     xor_crypt(payload, payload_len, key);
@@ -197,19 +198,21 @@ int decode_audio(const char *input_filename, const char *key) {
                 uint8_t rx_crc = payload[msg_len];
                 uint8_t calc_crc = compute_crc8(payload, msg_len);
 
+                payload[msg_len] = '\0'; /* Null-terminate pour affichage texte */
+
                 if (rx_crc == calc_crc) {
-                    payload[msg_len] = '\0';
-                    printf("[+] MESSAGE DÉCODÉ : %s\n", (char *)payload);
-                    fflush(stdout);
+                    printf("[+] MESSAGE DÉCODÉ (CRC Valide) : %s\n", (char *)payload);
                     valid_frames++;
                 } else {
                     fprintf(stderr, "[-] Erreur CRC-8 (calculé 0x%02X != reçu 0x%02X)\n",
                             calc_crc, rx_crc);
+                    printf("[!] MESSAGE BRUT (Erreur CRC)   : %s\n", (char *)payload);
                 }
+                fflush(stdout);
             }
             if (payload) free(payload);
 
-            /* 4. Rechargement de la fenêtre pour la trame suivante */
+            /* 4. Rechargement normal de la fenêtre pour la suite du flux */
             if (fread(win, sizeof(int16_t), win_size, in_fp) < win_size) {
                 break;
             }
